@@ -15,8 +15,8 @@ const GameRules = (() => {
     blizzardInterval: 3,
     stormDuration: 3000,
     stormImpactDelay: 1500,
-    minBlizzardDamage: 1.5,
-    maxBlizzardDamage: 5.5,
+    minBlizzardDamage: 1,
+    maxBlizzardDamage: 5,
     blizzardMinAt: 26,
     blizzardMaxAt: 38,
     insulation: 0.25,
@@ -53,14 +53,14 @@ const GameRules = (() => {
     { id: "water-gun", name: "러시안 물총", type: "복불복", target: "random", temp: -5, copies: 2, desc: "자신과 상대 중 한 명의 체온 -5°C (각 50%, 후공 보너스 제외)" },
     { id: "hot-air-blower", name: "열풍기", type: "복불복", target: "self", outcomes: [0, 1, 2, 4], status: "옷 파손", turns: 2, chance: 0.25, copies: 2, desc: "자신 체온 0, +1, +2, +4°C 중 하나 (각 25%) · 옷 파손 2턴 (25%)" },
     { id: "ice-bottle", name: "얼음 유리병", type: "자폭", target: "both", temp: -2, copies: 2, desc: "양쪽 체온 -2°C" },
-    { id: "ice-bucket", name: "아이스 버킷", type: "자폭", target: "both", status: "동상", turns: 2, selfTurns: 1, copies: 2, desc: "자신에게 동상 1턴, 상대에게 동상 2턴" },
+    { id: "ice-bucket", name: "아이스 버킷", type: "자폭", target: "both", status: "동상", turns: 1, copies: 2, desc: "양쪽에게 동상 1턴" },
     { id: "heat-pack", name: "핫팩", type: "효과", target: "self", status: "핫팩", periodic: 1, turns: 3, copies: 2, desc: "다음 내 차례부터 3회, 차례 시작 시 +1°C" },
     { id: "clothes", name: "옷", type: "효과", target: "self", status: "보온", turns: 2, desc: "2턴 동안 받는 체온 저하 25% 감소" },
     { id: "tylenol", name: "타이레놀", type: "효과", target: "self", removeDebuff: true, desc: "자신에게 걸린 가장 오래된 디버프 제거" },
     { id: "electric-fan", name: "선풍기", type: "효과", target: "opponent", status: "선풍기", periodic: -1, turns: 3, copies: 2, desc: "다음 상대 차례부터 3회, 차례 시작 시 -1°C" },
-    { id: "frostbite-patch", name: "파스", type: "효과", target: "opponent", status: "동상", turns: 2, desc: "상대에게 동상 2턴" },
+    { id: "frostbite-patch", name: "파스", type: "효과", target: "opponent", status: "동상", turns: 1, desc: "상대에게 동상 1턴" },
     { id: "clothing-damage", name: "옷 파손 아이템", type: "효과", target: "opponent", status: "옷 파손", turns: 2, desc: "상대에게 옷 파손 2턴" },
-    { id: "swap", name: "교체 카드", type: "스페셜", target: "self", free: true, copies: 1, desc: "행동 소모 없이 다음 카드를 교체합니다. 새 카드는 다음에 뽑을 때 손패에 들어옵니다. 자폭·복불복·교체 카드와 즉시 회복량이 1.5°C 이하이거나 과열을 일으키거나 현재 사용할 수 없는 카드는 제외합니다." },
+    { id: "swap", name: "교체 카드", type: "스페셜", target: "self", free: true, copies: 1, desc: "행동 소모 없이 다음 카드를 교체합니다. 새 후보는 덱 맨 앞에 남고, 사용한 손패 칸은 다른 카드로 보충합니다. 자폭·복불복·교체 카드와 즉시 회복량이 1.5°C 이하이거나 과열을 일으키거나 현재 사용할 수 없는 카드는 교체 후보에서 제외합니다." },
     { id: "turn-control", name: "상대 턴 통제 카드", type: "스페셜", target: "opponent", status: "행동 제한", turns: 1, copies: 1, desc: "상대의 다음 차례 행동 횟수 2회 → 1회" },
     { id: "recovery-lock", name: "회복 제한 카드", type: "스페셜", target: "opponent", status: "회복 제한", turns: 1, copies: 1, desc: "상대의 다음 차례에 회복 카드 사용 불가" },
     { id: "fever", name: "강화 디버프 카드", type: "스페셜", target: "opponent", status: "몸살", turns: 1, copies: 1, desc: "상대에게 몸살 1턴" },
@@ -84,6 +84,10 @@ const GameRules = (() => {
   const maxActions = player => hasStatus(player, "행동 제한") ? 1 : SETTINGS.actions;
   const heals = card => card.target === "self" && (card.temp > 0 || card.outcomes?.some(amount => amount > 0) || card.periodic > 0);
   const alwaysUsable = card => card && !heals(card) && !card.removeDebuff;
+  const openingOptions = [
+    card => card.target === "opponent" && card.temp < 0 && !card.outcomes,
+    card => card.target === "self" && card.temp > 0 && !card.outcomes,
+  ];
   const half = amount => Math.sign(amount) * Math.round(Math.abs(amount) * 2) / 2;
   const stormPhaseMs = phase => phase === "approaching" ? SETTINGS.stormImpactDelay : SETTINGS.stormDuration - SETTINGS.stormImpactDelay;
 
@@ -94,6 +98,17 @@ const GameRules = (() => {
       [deck[index], deck[pick]] = [deck[pick], deck[index]];
     }
     return deck;
+  }
+
+  function ensureOpeningOptions(player) {
+    for (const fits of openingOptions) {
+      if (player.hand.some(fits)) continue;
+      const incoming = player.deck.findIndex(fits);
+      if (incoming < 0) continue;
+      const optional = player.hand.findLastIndex(card => !openingOptions.some(option => option(card)));
+      const slot = optional < 0 ? player.hand.length - 1 : optional;
+      [player.hand[slot], player.deck[incoming]] = [player.deck[incoming], player.hand[slot]];
+    }
   }
 
   function legalCard(player, card) {
@@ -126,7 +141,7 @@ const GameRules = (() => {
     let priority = 4;
     for (let index = 0; index < player.deck.length; index++) {
       const card = player.deck[index];
-      if (eligible && !eligible(card)) continue;
+      if (eligible && !eligible(card, index)) continue;
       const rank = Number(names.has(card.id)) + (hasUsableCard || alwaysUsable(card) ? 0 : 2);
       if (rank === 0) return index;
       if (rank < priority) {
@@ -218,6 +233,7 @@ const GameRules = (() => {
 
       for (const player of this.players) {
         for (const index of player.hand.keys()) this.drawInto(player, index);
+        ensureOpeningOptions(player);
       }
     }
 
@@ -296,10 +312,10 @@ const GameRules = (() => {
     }
 
     deal(player, slot, index) {
-      const fromSwap = player.nextDrawReserved;
+      const fromSwap = player.nextDrawReserved && index === 0;
       const card = index === undefined ? null : player.deck.splice(index, 1)[0];
       player.hand[slot] = card;
-      player.nextDrawReserved = false;
+      if (fromSwap) player.nextDrawReserved = false;
       if (card && player.turnsTaken) this.emit("draw", { player, card, index: slot, fromSwap });
       return card;
     }
@@ -370,6 +386,9 @@ const GameRules = (() => {
         player.deck.push(previous);
         player.nextDrawReserved = true;
         this.emit("swap", { player, exchanged: true, previousCard: previous.id, replacementCard: replacement.id });
+        // Leave the new preview and the card sent to the back in the deck.
+        const refill = drawCandidate(player, index, (_card, position) => position > 0 && position < player.deck.length - 1);
+        if (refill !== undefined) this.deal(player, index, refill);
       } else {
         this.drawInto(player, index);
       }
@@ -563,24 +582,28 @@ const GameRules = (() => {
     return score;
   }
 
-  function blizzardLossRisk(match, player, card) {
-    // Preview the same effects as the real turn without drawing or advancing RNG.
+  function simulateCardOutcomes(match, player, card, inspect) {
     const count = card?.target === "random" ? 2 : card?.outcomes?.length ?? 1;
     const statusOptions = card?.chance === undefined ? [[0.5, 1]] :
       [[0, card.chance], [1, 1 - card.chance]];
-    let risk = 0;
+    const activeIndex = match.players.findIndex(side => side.name === player.name);
+    const results = [];
     for (let outcome = 0; outcome < count; outcome++) {
       for (const [statusRoll, weight] of statusOptions) {
         const roll = (outcome + 0.5) / count;
         let needsTemperatureRoll = Boolean(card?.outcomes || card?.target === "random");
+        const overheated = [];
         const preview = Object.assign(Object.create(Match.prototype), {
           players: match.players.map(side => ({
-            ...side, statuses: side.statuses.map(status => ({ ...status })),
+            name: side.name, temp: side.temp, turnsTaken: side.turnsTaken ?? 0,
+            statuses: side.statuses.map(status => ({ ...status })),
           })),
-          activeIndex: match.activeIndex,
+          activeIndex,
           blizzardCount: match.blizzardCount,
           winner: null,
-          onEvent() {},
+          onEvent(event) {
+            if (event.type === "overheat") overheated.push(event.player.name);
+          },
           random() {
             if (!needsTemperatureRoll) return statusRoll;
             needsTemperatureRoll = false;
@@ -589,14 +612,37 @@ const GameRules = (() => {
         });
         if (card) preview.applyCard(preview.currentPlayer, card);
         preview.checkResult();
-        if (!preview.gameOver) {
-          expireStatuses(preview.currentPlayer);
-          preview.blizzard();
-        }
-        if (preview.winner === match.opponentOf(player).name) risk += weight / count;
+        results.push(inspect(preview, weight / count, overheated));
       }
     }
-    return risk;
+    return results;
+  }
+
+  function forecastCard(match, player, card) {
+    const outcomes = simulateCardOutcomes(match, player, card, (preview, probability, overheat) => ({
+      temperatures: Object.fromEntries(preview.players.map(side => [side.name, side.temp])),
+      winner: preview.winner,
+      overheat,
+      probability,
+    }));
+    const distinct = new Map();
+    for (const { probability, ...outcome } of outcomes) {
+      const key = JSON.stringify(outcome);
+      if (distinct.has(key)) distinct.get(key).probability += probability;
+      else distinct.set(key, { ...outcome, probability });
+    }
+    return [...distinct.values()];
+  }
+
+  function blizzardLossRisk(match, player, card) {
+    const opponent = match.opponentOf(player).name;
+    return simulateCardOutcomes(match, player, card, (preview, probability) => {
+      if (!preview.gameOver) {
+        expireStatuses(preview.currentPlayer);
+        preview.blizzard();
+      }
+      return preview.winner === opponent ? probability : 0;
+    }).reduce((sum, probability) => sum + probability, 0);
   }
 
   function chooseCard(match, player = match.currentPlayer) {
@@ -661,7 +707,7 @@ const GameRules = (() => {
   }
 
   return { SETTINGS, emotes, cards: Object.freeze(cards), Match, maxActions, hasStatus, isDebuff, isBuff,
-    legalCard, temperatureDelta, blizzardDamage, stormPhaseMs, chooseCard, chooseHandExchange, scoreCard };
+    legalCard, temperatureDelta, blizzardDamage, stormPhaseMs, chooseCard, chooseHandExchange, scoreCard, forecastCard };
 })();
 
 if (typeof module === "object" && module.exports) module.exports = GameRules;
