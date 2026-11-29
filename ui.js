@@ -239,13 +239,20 @@ function clearTurnTimer() {
   turnTimer = null;
 }
 
+function renderTimer(seconds = null) {
+  const timer = get("timer");
+  const value = seconds === null ? "–" : String(seconds);
+  if (timer.textContent !== value) timer.textContent = value;
+  timer.closest(".timer").classList.toggle("timer-urgent", seconds > 0 && seconds <= 5);
+}
+
 function scheduleTurn() {
   clearTurnTimer();
   if (!match || match.gameOver) return;
 
   const session = match;
   if (session.storm) {
-    get("timer").textContent = "–";
+    renderTimer();
     turnTimer = setTimeout(() => {
       if (match !== session) return;
       session.advanceStorm();
@@ -281,7 +288,7 @@ function scheduleTurn() {
   }
 
   deadline = performance.now() + SETTINGS.secondsPerAction * 1000;
-  get("timer").textContent = SETTINGS.secondsPerAction;
+  renderTimer(SETTINGS.secondsPerAction);
   const tick = () => {
     if (match !== session || session.gameOver || session.currentPlayer.isAI) return;
     const remaining = Math.ceil((deadline - performance.now()) / 1000);
@@ -292,7 +299,7 @@ function scheduleTurn() {
       scheduleTurn();
       return;
     }
-    get("timer").textContent = remaining;
+    renderTimer(remaining);
     turnTimer = setTimeout(tick, Math.max(1, deadline - performance.now() - (remaining - 1) * 1000));
   };
   turnTimer = setTimeout(tick, 1000);
@@ -300,6 +307,7 @@ function scheduleTurn() {
 
 function resetMatch() {
   clearTurnTimer();
+  renderTimer();
   clearTimeout(onlineClock);
   onlineClock = null;
   onlineDeadline = null;
@@ -380,11 +388,9 @@ function updateOnlineClock() {
   clearTimeout(onlineClock);
   onlineClock = null;
   if (!onlineSide) return;
-  const timer = get("timer");
   const remaining = onlineDeadline === null ? 0 : Math.max(0, onlineDeadline - performance.now());
   const seconds = Math.ceil(remaining / 1000);
-  const value = onlineDeadline === null ? "–" : String(seconds);
-  if (timer.textContent !== value) timer.textContent = value;
+  renderTimer(onlineDeadline === null ? null : seconds);
   if (seconds > 0) onlineClock = setTimeout(updateOnlineClock, Math.ceil(remaining - (seconds - 1) * 1000));
 }
 
@@ -915,7 +921,7 @@ function render() {
   setFlag(get("restartBtn"), "hidden", Boolean(onlineSide));
   setFlag(get("endingRestartBtn"), "hidden", Boolean(onlineSide));
   setText(get("mainMenuBtn"), onlineSide && !match.gameOver ? "기권하고 나가기" : "메인화면으로");
-  if (!active && !onlineSide && get("timer").textContent !== "–") get("timer").textContent = "–";
+  if (!active && !onlineSide) renderTimer();
   renderHand(player);
   queuedSwaps.clear();
   renderCardDetails();
