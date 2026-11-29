@@ -1,10 +1,25 @@
 [hidden] { display: none !important; }
 
 .start-menu .main-menu-buttons {
-  top: 50%;
+  top: calc(50% + 20px);
   transform: translate(-50%, -50%);
   width: min(340px, calc(100vw - 40px));
   gap: 14px;
+}
+
+.main-menu-buttons .menu-logo {
+  display: block;
+  width: min(440px, calc(100vw - 28px));
+  height: auto;
+  margin-bottom: clamp(-40px, -8.5vw, -20px);
+  image-rendering: pixelated;
+  --menu-logo-scale: 1.86;
+  transform: translateY(calc(-1 * clamp(56px, 100dvh - 500px, 104px))) scale(var(--menu-logo-scale));
+  pointer-events: none;
+}
+
+@media (max-width: 520px) {
+  .main-menu-buttons .menu-logo { --menu-logo-scale: 1.5; }
 }
 
 .main-menu-buttons > button {
