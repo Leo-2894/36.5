@@ -48,11 +48,10 @@
   </div>
   <div id="onlineDesktop" hidden>
     <button id="hostModeBtn" class="lobby-primary" hidden>방 만들기</button>
-    <p id="internetHelp" class="lobby-host-help" hidden>인터넷 방의 참가 코드를 만드는 데 시간이 걸릴 수 있습니다.</p>
-    <form id="serverForm" class="lobby-form">
-      <label for="serverAddress">친구가 보낸 참가 코드</label>
+    <form id="desktopJoinForm" class="lobby-form">
+      <label for="desktopInviteCode">초대 코드</label>
       <div class="lobby-row">
-        <input id="serverAddress" type="text" autocomplete="off" spellcheck="false" required>
+        <input id="desktopInviteCode" type="text" maxlength="150" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="친구가 보낸 코드를 붙여넣기" required>
         <button type="submit">참가</button>
       </div>
     </form>
@@ -67,26 +66,22 @@
       </div>
     </form>
   </div>
-  <div id="waitingRoom" hidden>
-    <p class="lobby-waiting">참가 코드를 복사해 친구에게 보내 주세요. 친구는 게임의 온라인 1대1에서 코드를 붙여넣으면 됩니다.</p>
-    <label for="roomCode">초대 코드</label>
-    <output id="roomCode" class="lobby-code"></output>
-    <p id="inviteStatus" class="lobby-host-help" role="status" hidden></p>
-    <div id="lanAddressPicker" hidden>
-      <label for="lanAddress">같은 네트워크 초대 주소</label>
-      <select id="lanAddress"></select>
-    </div>
-    <label for="inviteLink">복사할 참가 코드</label>
-    <div class="lobby-row">
-      <input id="inviteLink" type="text" readonly>
-      <button id="copyInviteBtn">복사</button>
-    </div>
-  </div>
   <section id="matchLobby" hidden>
     <p class="lobby-waiting">두 플레이어가 모두 준비하면 대전이 시작됩니다.</p>
     <div class="lobby-seats" aria-live="polite">
       <div class="lobby-seat" id="lobbyP1"><strong></strong><span></span></div>
       <div class="lobby-seat" id="lobbyP2"><strong></strong><span></span></div>
+    </div>
+    <div id="waitingRoom" hidden>
+      <p class="lobby-waiting">초대 코드를 친구에게 보내 주세요. 친구는 게임에서 방을 만든 사람이 고른 모드를 선택하고 코드를 붙여넣으면 됩니다.</p>
+      <p id="inviteStatus" class="lobby-host-help" role="status" hidden></p>
+      <div id="inviteShare" hidden>
+        <label for="roomCode">초대 코드</label>
+        <div class="lobby-row">
+          <textarea id="roomCode" rows="1" readonly></textarea>
+          <button id="copyInviteBtn" type="button">복사</button>
+        </div>
+      </div>
     </div>
     <button type="button" id="lobbyReadyBtn" class="lobby-primary" aria-pressed="false">준비 완료</button>
   </section>
@@ -254,6 +249,7 @@
 <script src="messages.js"></script>
 <script src="battle-effects.js"></script>
 <script src="ui.js"></script>
+<script src="invite-code.js"></script>
 <script src="online.js"></script>
 </body>
 </html>
