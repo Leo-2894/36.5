@@ -17,11 +17,17 @@
 <aside id="stormNotice" role="status" hidden><strong>블리자드</strong><span id="stormText"></span></aside>
 
 <div class="start-menu" id="startMenu">
-  <div class="main-menu-buttons">
-    <button class="start-button" id="startGameBtn">AI 대전</button>
-    <button class="online-button" id="onlineBtn">온라인 1대1</button>
+  <div class="main-menu-buttons" id="mainMenuButtons">
+    <img class="menu-logo" src="assets/lobby/title-logo.png" width="1280" height="640" alt="36.5">
+    <button class="start-button" id="playBtn" aria-controls="modeMenuButtons">게임 시작</button>
     <button class="rules-button" id="rulesBtn">게임 규칙</button>
     <button class="language-button" id="langBtn">한국어</button>
+  </div>
+  <div class="main-menu-buttons" id="modeMenuButtons" hidden>
+    <img class="menu-logo" src="assets/lobby/title-logo.png" width="1280" height="640" alt="36.5">
+    <button class="start-button" id="startGameBtn">AI 대전</button>
+    <button class="online-button" id="onlineBtn">온라인 1대1</button>
+    <button class="rules-button" id="backToStartBtn">돌아가기</button>
   </div>
 </div>
 

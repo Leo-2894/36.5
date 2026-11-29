@@ -375,7 +375,7 @@ function returnToMainMenu(event) {
   document.body.classList.add("game-not-started");
   document.querySelector(".wrap").classList.remove("fullscreen-game");
   get("startMenu").classList.remove("hidden");
-  get("startGameBtn").focus();
+  showModeMenu(false);
   applyLanguageToPage();
   if (event) Online.backToDesktop();
 }
@@ -968,6 +968,41 @@ for (const prefix of ["p1", "p2"]) {
   };
 }
 
+function animateMenu(panel) {
+  if (reducedMotion.matches) return;
+
+  for (const item of panel.querySelectorAll(".menu-logo, button")) {
+    item.getAnimations().find(animation => animation.id === "menu-entry")?.cancel();
+    const isLogo = item.classList.contains("menu-logo");
+    const frames = isLogo
+      ? [{ translate: "0 -55vh" }, { translate: "0 0" }]
+      : [{ scale: "0.9" }, { scale: "1" }];
+    item.animate(frames, {
+      duration: isLogo ? 720 : 280,
+      easing: "cubic-bezier(.22, .72, .25, 1)",
+    }).id = "menu-entry";
+  }
+}
+
+function showModeMenu(open) {
+  get("mainMenuButtons").hidden = open;
+  get("modeMenuButtons").hidden = !open;
+  animateMenu(get(open ? "modeMenuButtons" : "mainMenuButtons"));
+  get(open ? "startGameBtn" : "playBtn").focus();
+}
+
+animateMenu(get("mainMenuButtons"));
+get("playBtn").onclick = () => showModeMenu(true);
+get("backToStartBtn").onclick = () => showModeMenu(false);
+get("modeMenuButtons").addEventListener("keydown", event => {
+  if (event.key === "Escape" && !get("onlineLobby").open) showModeMenu(false);
+});
+get("onlineLobby").addEventListener("close", () => {
+  if (get("startMenu").classList.contains("hidden")) return;
+  if (get("modeMenuButtons").hidden) showModeMenu(false);
+  else animateMenu(get("modeMenuButtons"));
+});
+
 for (const button of ["startGameBtn", "restartBtn", "endingRestartBtn"]) get(button).onclick = startMatch;
 for (const button of ["mainMenuBtn", "endingMainBtn"]) get(button).onclick = returnToMainMenu;
 get("endBtn").onclick = confirmOrPass;
@@ -984,6 +1019,7 @@ get("rulesBtn").onclick = () => {
 };
 get("backToMenuBtn").onclick = () => {
   get("rulesScreen").classList.remove("show");
+  animateMenu(get("mainMenuButtons"));
   get("rulesBtn").focus();
 };
 get("langBtn").onclick = () => {
