@@ -216,6 +216,9 @@ function handleEvent(event, live = true) {
       log("Blizzard #" + event.count + " · " + stormDamageText(event.damage), "danger");
       break;
     case "result": {
+      if (onlineSide && event.forfeited && event.forfeited !== onlineSide) {
+        setOnlineNotice("상대가 방을 나갔습니다.");
+      }
       const title = event.winner === "DRAW" ? "무승부" : event.winner + " 승리";
       log(event.forfeited ? event.forfeited + " 기권 · " + title : title, "danger");
       if (!live) {
@@ -363,6 +366,7 @@ function startMatch() {
 }
 
 function returnToMainMenu(event) {
+  if (event && onlineSide && !Online.confirmLeave()) return;
   if (onlineSide) Online.leave();
   resetMatch();
   stopBgm();
@@ -1187,7 +1191,8 @@ function showEndingScene(winner, both, forfeited) {
   const name = winner === "P1" ? "P2" : "P1";
   setText(get("endingTitle"), winner === "P1" ? "P1이 승리하였습니다!"
     : winner === "P2" ? "P2가 승리하였습니다!" : "무승부입니다!");
-  setText(get("endingSub"), forfeited ? forfeited + " 기권"
+  setText(get("endingSub"), onlineSide && forfeited && forfeited !== onlineSide ? "상대가 방을 나가 기권 처리되었습니다."
+    : forfeited ? forfeited + " 기권"
     : winner === "DRAW" ? "양쪽 모두 같은 체온으로 한계선 아래에 도달했습니다."
     : both ? name + "의 체온이 더 낮았습니다." : name + "가 저체온 상태에 도달했습니다.");
   document.body.classList.add("game-not-started");

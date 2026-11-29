@@ -11,6 +11,7 @@ const emoteCooldown = 1200;
 const waitLifetime = 30 * 60_000;
 const matchLifetime = 2 * 60 * 60_000;
 const resultLifetime = 15 * 60_000;
+const departureLifetime = 30_000;
 
 class RoomError extends Error {
   constructor(status, code) {
@@ -71,8 +72,8 @@ class Rooms {
 
   find(code) {
     const room = codePattern.test(code) && this.items.get(code);
-    if (room && room.expiresAt > this.now()) return room;
-    if (room) this.drop(room);
+    if (room && room.expiresAt > this.now() && !room.closed) return room;
+    if (room && room.expiresAt <= this.now()) this.drop(room);
     throw new RoomError(404, "ROOM_MISSING");
   }
 
@@ -81,6 +82,7 @@ class Rooms {
     if (room.tokens.length === 2) throw new RoomError(409, "ROOM_FULL");
     const token = randomBytes(24).toString("base64url");
     room.tokens.push(token);
+    room.guestLeft = false;
     room.lobbyId++;
     room.ready.fill(false);
     room.expiresAt = this.now() + waitLifetime;
@@ -89,6 +91,10 @@ class Rooms {
   }
 
   authorize(code, token) {
+    const closed = this.items.get(code);
+    if (closed?.closed && closed.expiresAt > this.now() && closed.tokens[1] === token) {
+      throw new RoomError(410, "HOST_LEFT");
+    }
     const room = this.find(code);
     const index = token ? room.tokens.indexOf(token) : -1;
     if (index === -1) throw new RoomError(401, "UNAUTHORIZED");
@@ -130,11 +136,16 @@ class Rooms {
     if (room.match && !room.match.gameOver) {
       if (room.match.forfeit(side === "P1" ? room.match.p1 : room.match.p2)) this.commit(room);
     } else if (side === "P1" || room.forfeited === "P1") {
-      this.drop(room);
+      if (side === "P1" && room.tokens.length === 2) {
+        room.closed = true;
+        room.expiresAt = this.now() + departureLifetime;
+        this.notify(room);
+      } else this.drop(room);
     } else {
       room.match = null;
       room.forfeited = null;
       room.tokens.pop();
+      room.guestLeft = true;
       room.lobbyId++;
       room.ready.fill(false);
       room.expiresAt = this.now() + waitLifetime;
@@ -284,6 +295,7 @@ class Rooms {
       phase: room.tokens.length === 2 ? "lobby" : "waiting",
       lobbyId: room.lobbyId,
       ready: [...room.ready],
+      guestLeft: Boolean(room.guestLeft),
     };
 
     return {
