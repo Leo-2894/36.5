@@ -12,6 +12,7 @@ const Online = (() => {
   const fromDesktop = hosted && query.get("desktop") === "1";
   const errorMessages = {
     ROOM_MISSING: "방을 찾을 수 없습니다. 초대 코드를 확인하세요.",
+    HOST_LEFT: "방장이 방을 나갔습니다. 대기실이 닫혔습니다.",
     ROOM_FULL: "이미 두 사람이 참가한 방입니다.",
     SERVER_FULL: "서버의 대기실이 가득 찼습니다. 잠시 뒤 다시 시도하세요.",
     STALE_ACTION: "경기가 갱신되었습니다. 현재 차례를 확인하세요.",
@@ -154,10 +155,13 @@ const Online = (() => {
       const side = index === 0 ? "P1" : "P2";
       const ready = state.ready[index];
       setText(row.querySelector("strong"), side + " · " + (state.side === side ? "내 자리" : "상대 자리"));
-      setText(row.querySelector("span"), waitingForGuest && index === 1 ? "입장 대기" : ready ? "준비 완료" : "준비 중");
+      setText(row.querySelector("span"), waitingForGuest && index === 1
+        ? (state.guestLeft ? "상대가 방을 나갔습니다" : "입장 대기")
+        : ready ? "준비 완료" : "준비 중");
       row.classList.toggle("is-ready", ready);
     }
     syncReadyButton();
+    setText(get("closeOnlineBtn"), "방 나가기");
     if (previousPhase !== "lobby" && !waitingForGuest && !busy) get("lobbyReadyBtn").focus();
   }
 
@@ -173,6 +177,7 @@ const Online = (() => {
     get("onlineIntro").hidden = inLobby;
     if (!dialog.open) dialog.showModal();
     if (!session) message(serverModeMismatch ? mismatchMessage : "");
+    if (!session) setText(get("closeOnlineBtn"), "돌아가기");
     if (hosted && !serverModeMismatch && get("inviteCode").value) get("inviteCode").focus();
   }
 
@@ -200,6 +205,14 @@ const Online = (() => {
     request(roomPath(room, "/leave"), { token: room.token, body: {}, keepalive: true }).catch(() => {});
   }
 
+  function confirmLeave() {
+    if (!session) return true;
+    const prompt = session.playing && !session.finished
+      ? "방을 나가면 이번 대전에서 기권 처리됩니다. 나가시겠습니까?"
+      : "방에서 나가시겠습니까?";
+    return window.confirm(prompt);
+  }
+
   function dismiss() {
     if (busy) return;
     if (!hosted && selectedMode) {
@@ -209,6 +222,7 @@ const Online = (() => {
       get(button).focus();
       return;
     }
+    if (!confirmLeave()) return;
     leave();
     dialog.close();
     if (!backToDesktop()) get("onlineBtn").focus();
@@ -294,7 +308,7 @@ const Online = (() => {
       applyState(room, data, 0);
     } catch (error) {
       if (session !== room || controller.signal.aborted) return;
-      if (["ROOM_MISSING", "UNAUTHORIZED"].includes(error.code)) {
+      if (["ROOM_MISSING", "UNAUTHORIZED", "HOST_LEFT"].includes(error.code)) {
         forget(room);
         if (room.playing) returnToMainMenu();
         openLobby();
@@ -515,6 +529,6 @@ const Online = (() => {
     message("인터넷 초대 연결이 종료되었습니다. 새 방을 만들어 주세요.");
   }
 
-  return { action, leave, backToDesktop, toggleReady };
+  return { action, leave, confirmLeave, backToDesktop, toggleReady };
 })();
 

@@ -268,6 +268,7 @@ test("a guest can leave after a result and the host keeps the original room", ()
   ready(host);
   rooms.leave(code, guest.token);
   assert.equal(read(host).phase, "waiting");
+  assert.equal(read(host).guestLeft, true);
   assert.throws(() => read(guest), { code: "UNAUTHORIZED" });
   const next = rooms.join(code);
   assert.deepEqual(next.state.ready, [false, false]);
@@ -319,6 +320,19 @@ test("a guest can leave before ready, and their replacement starts with fresh re
   assert.throws(() => ready(host, true, lobbyId), { code: "STALE_ACTION" });
   assert.deepEqual(ready(next).ready, [false, true]);
   assert.equal(read(host).phase, "lobby");
+});
+
+test("the guest receives a specific notice when the host closes an occupied lobby", async () => {
+  const { rooms, host, code, read, tick } = setUp();
+  const guest = rooms.join(code);
+  const watch = rooms.watch(code, guest.token, guest.state.version, 0, new AbortController().signal);
+  const notified = assert.rejects(watch, { code: "HOST_LEFT" });
+  rooms.leave(code, host.token);
+  await notified;
+  assert.throws(() => read(guest), { code: "HOST_LEFT" });
+  assert.throws(() => rooms.join(code), { code: "ROOM_MISSING" });
+  tick(30_001);
+  assert.throws(() => read(guest), { code: "ROOM_MISSING" });
 });
 
 test("emotes are rate limited and do not invalidate card actions or reset the clock", () => {
