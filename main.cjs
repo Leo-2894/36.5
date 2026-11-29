@@ -1,10 +1,11 @@
-const { app, BrowserWindow, ipcMain, nativeImage, protocol } = require("electron");
+const { app, BrowserWindow, ipcMain, nativeImage, net, protocol } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createGameServer, defaultPort } = require("./server.cjs");
 const { isCardArtwork, readCustomCardArt } = require("./card-art.cjs");
 const { openPublicTunnel, preparePublicTunnel, checkPublicOrigin } = require("./tunnel.cjs");
+const InviteCode = require("./invite-code.js");
 
 const gamePage = path.join(__dirname, "index.html");
 const hosts = new Map();
@@ -101,6 +102,27 @@ function requireDesktopGame(event) {
 ipcMain.handle("prepare-internet-host", async event => {
   requireDesktopGame(event);
   if (!hosts.has("internet")) await preparePublicTunnel(inviteCache());
+});
+
+ipcMain.handle("find-online-host", async (event, code, mode) => {
+  requireDesktopGame(event);
+  const invite = InviteCode.decode(code);
+  if (!invite || invite.mode !== mode) return null;
+  const controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(mode === "lan" ? 3000 : 6500)]);
+  try {
+    return await Promise.any(invite.origins.map(async origin => {
+      const response = await net.fetch(new URL("/api/info", origin).href, { signal, redirect: "error" });
+      if (!response.ok || !(response.headers.get("content-type") ?? "").startsWith("application/json")) {
+        await response.body?.cancel();
+        throw new Error("Game server not found");
+      }
+      const info = await response.json();
+      if (info.mode && info.mode !== mode) throw new Error("Network mode mismatch");
+      return origin;
+    }));
+  } catch { return null; }
+  finally { controller.abort(); }
 });
 
 ipcMain.handle("start-online-host", (event, mode) => {
